@@ -154,7 +154,7 @@ const townBox={};
 for(const ft of geo.features){
   const {key,name,town}=ft.properties;
   const polys=ft.geometry.type==='Polygon'?[ft.geometry.coordinates]:ft.geometry.coordinates;
-  const base=new THREE.Color(TINT[townNames.indexOf(town)%TINT.length]);
+  const base=new THREE.Color().setHSL((townNames.indexOf(town)*137.508%360)/360,0.62,0.76); // 每個鄉鎮一個獨立色相
   const mat=new THREE.MeshStandardMaterial({color:base.clone(),roughness:.9});
   let best=null; const meshes=[],lines=[];
   for(const poly of polys){
@@ -207,7 +207,7 @@ function applyMode(){
   document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
   renderDetail();
 }
-function paintVillages(){for(const [k,v] of Object.entries(vil))v.mat.color.copy(k===selKey?new THREE.Color('#ffe3a3'):v.base)}
+function paintVillages(){for(const [k,v] of Object.entries(vil))v.mat.color.copy(k===selKey?new THREE.Color('#ffc93c'):v.base)}
 function applyPick(){document.querySelectorAll('.cand').forEach(el=>el.classList.toggle('sel',picked.has(+el.dataset.no)));applyMode()}
 
 // 圖例（依政黨分組）
