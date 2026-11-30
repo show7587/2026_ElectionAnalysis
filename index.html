@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>萬巒鄉第1選區 3D 得票圖</title>
+<style>
+  :root{--bg:#eef1f5;--panel:#ffffffee;--ink:#1d2430;--mute:#6b7685;--line:#d6dce5;--accent:#2f6fdb}
+  @media (prefers-color-scheme:dark){:root{--bg:#161a21;--panel:#212733ee;--ink:#e8ecf2;--mute:#97a1b0;--line:#343c4b;--accent:#6aa0ff}}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow:hidden}
+  #stage{position:fixed;inset:0}
+  canvas{display:block}
+  .panel{z-index:4;position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;backdrop-filter:blur(6px)}
+  #head{top:12px;left:12px;max-width:min(340px,calc(100vw - 24px))}
+  #head h1{font-size:16px;margin:0 0 4px}
+  #head p{margin:0;font-size:12px;color:var(--mute);line-height:1.5}
+  .nav{display:flex;gap:6px;margin-bottom:8px;font-size:12px}
+  .nav a{color:var(--mute);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+  .nav a.cur{background:var(--accent);border-color:var(--accent);color:#fff}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{border:0;background:transparent;color:var(--ink);padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+  .seg button.on{background:var(--accent);color:#fff}
+  label.chk{font-size:13px;display:inline-flex;gap:4px;align-items:center;cursor:pointer}
+  button.plain{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
+  #legend{top:12px;right:12px;width:min(270px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto}
+  #legend h2,#detail h2{font-size:13px;margin:0 0 8px;color:var(--mute);font-weight:600}
+  .cand{display:flex;gap:8px;align-items:center;padding:5px 6px;border-radius:8px;cursor:pointer;font-size:13px}
+  .cand:hover{background:rgba(127,127,127,.12)}
+  .cand.sel{outline:2px solid var(--accent)}
+  .cand .sw{width:14px;height:14px;border-radius:4px;flex:none}
+  .cand .nm{flex:1}
+  .cand .v{color:var(--mute);font-variant-numeric:tabular-nums}
+  .elected{color:#d9534f;font-weight:700}
+  #detail{left:12px;bottom:12px;width:min(330px,calc(100vw - 24px));display:none}
+  #detail table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+  #detail td,#detail th{padding:3px 4px;text-align:right;border-bottom:1px solid var(--line)}
+  #detail td:first-child,#detail th:first-child{text-align:left}
+  .bar{display:inline-block;height:8px;border-radius:3px;vertical-align:middle;margin-right:4px}
+  #foot{left:12px;bottom:12px;font-size:11px;color:var(--mute);max-width:min(430px,calc(100vw - 24px));line-height:1.5}
+  #tip{position:fixed;pointer-events:none;display:none;background:#111c;color:#fff;border-radius:8px;padding:7px 10px;font-size:12px;line-height:1.55;z-index:5;white-space:nowrap}
+  .lab{position:fixed;left:0;top:0;pointer-events:none;font-size:13px;font-weight:700;transform:translate(-50%,-50%);text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 6px var(--bg);white-space:nowrap}
+  .lab.out{font-weight:500;color:var(--mute);font-size:12px}
+  .val{position:fixed;left:0;top:0;pointer-events:none;font-size:11px;font-weight:600;transform:translate(-50%,-100%);text-shadow:0 0 3px var(--bg),0 0 3px var(--bg);white-space:nowrap;font-variant-numeric:tabular-nums}
+  #msg{position:fixed;inset:0;display:grid;place-items:center;font-size:14px;color:var(--mute)}
+  @media (max-width:720px){#legend{top:auto;bottom:12px;max-height:38vh}#foot{display:none}#detail{bottom:calc(38vh + 24px)}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="msg">載入資料中…</div>
+
+<div id="head" class="panel">
+  <div class="nav"><a href="index.html" class="cur">萬巒鄉 鄉民代表第1選區</a><a href="council3.html">屏東縣議員第3選區</a></div>
+  <h1 id="title">萬巒鄉 第1選舉區 鄉民代表</h1>
+  <p id="sub"></p>
+  <div class="row">
+    <div class="seg" id="modeSeg"><button data-m="votes" class="on">得票數</button><button data-m="share">得票率</button></div>
+    <label class="chk"><input type="checkbox" id="showVal" checked>顯示數字</label>
+    <button class="plain" id="reset">重設視角</button>
+  </div>
+</div>
+
+<div id="legend" class="panel"><h2>候選人（可多選；未選＝全部）</h2><button class="plain" id="clearPick" style="margin-bottom:6px">顯示全部</button><div id="cands"></div></div>
+<div id="detail" class="panel"></div>
+<div id="foot" class="panel"></div>
+<div id="tip"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+const $=s=>document.querySelector(s);
+const PALETTE=['#e15759','#4e79a7','#59a14f','#f28e2b','#b07aa1','#76b7b2','#edc948','#9c755f','#bab0ac','#d37295'];
+
+let votes, geo;
+try{
+  [votes,geo]=await Promise.all([
+    fetch('data/wanluan_d1_votes.json').then(r=>r.json()),
+    fetch('data/wanluan_villages.geojson').then(r=>r.json())
+  ]);
+}catch(e){
+  $('#msg').textContent='資料載入失敗：請用本機伺服器開啟（例如 python3 -m http.server）。'; throw e;
+}
+$('#msg').remove();
+
+const cands=votes.candidates;
+const colorOf=Object.fromEntries(cands.map((c,i)=>[c.no,PALETTE[i%PALETTE.length]]));
+$('#title').textContent=votes.election.replace('屏東縣 ','').replace('鄉鎮市民代表選舉','鄉民代表');
+$('#sub').textContent=`應選 ${votes.seats} 席・投開票所 ${votes.reported}・資料時間 ${votes.data_time}`;
+$('#foot').innerHTML=`資料來源：中央選舉委員會（${votes.data_time} 開票資料）。村界：taiwan-atlas（內政部國土測繪中心村里界，2021 版）。每村一根圓柱，整根＝該村 100%，各段為候選人的村內得票率（「得票數」模式下柱高另依該村總票數縮放）；村內得票率＝該候選人得票 ÷ 該村全部候選人得票合計。`;
+
+// ---- village totals
+const villTotal={}, villShare={};
+for(const [v,o] of Object.entries(votes.villages)){
+  const t=Object.values(o.votes).reduce((a,b)=>a+b,0); villTotal[v]=t;
+  villShare[v]=Object.fromEntries(Object.entries(o.votes).map(([n,x])=>[n,x/t]));
+}
+const maxTotal=Math.max(...Object.values(villTotal));
+
+// ---- projection (equirectangular, metres-ish → scene units, 1 unit ≈ 111 m)
+const S=1000;
+let minLon=1e9,maxLon=-1e9,minLat=1e9,maxLat=-1e9;
+const eachCoord=(g,f)=>{const walk=c=>typeof c[0]==='number'?f(c):c.forEach(walk);walk(g.coordinates)};
+geo.features.forEach(ft=>eachCoord(ft.geometry,([x,y])=>{minLon=Math.min(minLon,x);maxLon=Math.max(maxLon,x);minLat=Math.min(minLat,y);maxLat=Math.max(maxLat,y)}));
+const lon0=(minLon+maxLon)/2, lat0=(minLat+maxLat)/2, kx=Math.cos(lat0*Math.PI/180);
+const proj=([lon,lat])=>[(lon-lon0)*kx*S,(lat-lat0)*S]; // x east, y north
+
+// ---- three setup
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+$('#stage').appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const syncBg=()=>{scene.background=new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim())};
+syncBg(); matchMedia('(prefers-color-scheme:dark)').addEventListener('change',syncBg);
+const camera=new THREE.PerspectiveCamera(40,1,1,3000);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8899aa,1.1));
+const sun=new THREE.DirectionalLight(0xffffff,1.4); sun.position.set(-80,160,100); scene.add(sun);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true; controls.maxPolarAngle=Math.PI*0.48; controls.minDistance=30; controls.maxDistance=600;
+
+// ---- geometry helpers
+const ringArea=r=>{let a=0;for(let i=0;i<r.length;i++){const[p,q]=[r[i],r[(i+1)%r.length]];a+=p[0]*q[1]-q[0]*p[1]}return a/2};
+function inRing(pt,r){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const[xi,yi]=r[i],[xj,yj]=r[j];if((yi>pt[1])!==(yj>pt[1])&&pt[0]<(xj-xi)*(pt[1]-yi)/(yj-yi)+xi)c=!c}return c}
+function distSeg(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1];const l=dx*dx+dy*dy;let t=l?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)}
+function inscribed(rings){ // best interior point (max distance to boundary)
+  const outer=rings[0]; let [x0,y0,x1,y1]=[1e9,1e9,-1e9,-1e9];
+  outer.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)});
+  let best={d:-1,p:[(x0+x1)/2,(y0+y1)/2]}; const N=60;
+  for(let i=0;i<=N;i++)for(let j=0;j<=N;j++){
+    const p=[x0+(x1-x0)*i/N,y0+(y1-y0)*j/N];
+    if(!inRing(p,outer)||rings.slice(1).some(h=>inRing(p,h)))continue;
+    let d=1e9; rings.forEach(r=>{for(let k=0;k<r.length;k++)d=Math.min(d,distSeg(p,r[k],r[(k+1)%r.length]))});
+    if(d>best.d)best={d,p};
+  }
+  return best;
+}
+
+// ---- village meshes
+const mapGroup=new THREE.Group(); scene.add(mapGroup);
+const villages={}; // name -> {mesh, center, r, d1}
+const pickables=[];
+for(const ft of geo.features){
+  const name=ft.properties.name, d1=ft.properties.district1;
+  const rings=ft.geometry.coordinates.map(r=>r.map(proj));
+  const shape=new THREE.Shape(rings[0].map(([x,y])=>new THREE.Vector2(x,y)));
+  rings.slice(1).forEach(h=>shape.holes.push(new THREE.Path(h.map(([x,y])=>new THREE.Vector2(x,y)))));
+  const depth=d1?1.2:0.4;
+  const geom=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false});
+  geom.rotateX(-Math.PI/2);
+  const baseColor=new THREE.Color(d1?'#cfe0f5':'#dcdfe4');
+  const mat=new THREE.MeshStandardMaterial({color:baseColor,roughness:.9,metalness:0,transparent:!d1,opacity:d1?1:.75});
+  const mesh=new THREE.Mesh(geom,mat); mesh.userData={village:name,kind:'village'};
+  mapGroup.add(mesh);
+  const pts=rings.flatMap(r=>[...r,r[0]].map(([x,y])=>new THREE.Vector3(x,depth+0.03,-y)));
+  rings.forEach(r=>{
+    const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([...r,r[0]].map(([x,y])=>new THREE.Vector3(x,depth+0.04,-y))),
+      new THREE.LineBasicMaterial({color:d1?0x42587a:0x9aa3b0}));
+    mapGroup.add(line);
+  });
+  const ins=inscribed(rings);
+  villages[name]={mesh,mat,baseColor,center:ins.p,r:ins.d,d1,depth};
+  if(d1)pickables.push(mesh);
+}
+
+// ---- cylinders
+const d1Names=Object.keys(votes.villages);
+const cylR=Math.min(...d1Names.map(v=>villages[v].r*0.55));
+const H=34;
+const cyls=[]; // 每村一根堆疊圓柱，每位候選人一段
+const cylGroup=new THREE.Group(); scene.add(cylGroup);
+for(const v of d1Names){
+  const vi=villages[v];
+  cands.forEach(c=>{
+    const mat=new THREE.MeshStandardMaterial({color:colorOf[c.no],roughness:.45,metalness:.05,transparent:true,opacity:1});
+    const mesh=new THREE.Mesh(new THREE.CylinderGeometry(cylR,cylR,1,36),mat);
+    mesh.position.set(vi.center[0],vi.depth,-vi.center[1]); mesh.scale.y=0.01;
+    mesh.userData={kind:'cyl',village:v,no:c.no};
+    cylGroup.add(mesh);
+    const lab=document.createElement('div'); lab.className='val'; lab.style.transform='translate(-50%,-50%)'; document.body.appendChild(lab);
+    cyls.push({mesh,mat,village:v,no:c.no,h:0.01,b:0,th:0.01,tb:0,lab,baseY:vi.depth,share:villShare[v][c.no]});
+    pickables.push(mesh);
+  });
+}
+
+// ---- village name labels (HTML)
+const nameLabs=Object.entries(villages).map(([name,vi])=>{
+  const el=document.createElement('div'); el.className='lab'+(vi.d1?'':' out'); el.textContent=name; document.body.appendChild(el);
+  return {el,pos:new THREE.Vector3(vi.center[0],vi.depth,-vi.center[1]),vi,d1:vi.d1,offset:0};
+});
+// d1 labels sit just south of the cylinder ring
+nameLabs.filter(l=>l.d1).forEach(l=>{l.pos.z+=cylR+2.5});
+
+// ---- state & modes
+let mode='share', picked=new Set(), selVillage=null, hoverCyl=null;
+const val=(v,no)=>mode==='votes'?votes.villages[v].votes[no]:villShare[v][no];
+const fmt=(v,no)=>mode==='votes'?String(val(v,no)):(val(v,no)*100).toFixed(1)+'%';
+function applyMode(){
+  for(const v of d1Names){
+    const Ht=(mode==='votes'?villTotal[v]/maxTotal:1)*H; let cum=0;
+    cyls.filter(c=>c.village===v).forEach(c=>{
+      c.dim=picked.size>0&&!picked.has(c.no);
+      if(c.dim){c.th=0.01;c.tb=cum;c.h=0.01;c.b=cum;c.mesh.visible=false;return}
+      c.mesh.visible=true;
+      c.th=Math.max(0.02,c.share*Ht); c.tb=cum; cum+=c.share*Ht;
+      c.lab.textContent=fmt(v,c.no); c.lab.style.color='#fff';
+    });
+  }
+  document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
+  renderDetail();
+}
+function applyIsolate(){
+  document.querySelectorAll('.cand').forEach(el=>el.classList.toggle('sel',picked.has(+el.dataset.no)));
+  applyMode();
+}
+// legend
+$('#cands').innerHTML=cands.map(c=>`<div class="cand" data-no="${c.no}"><span class="sw" style="background:${colorOf[c.no]}"></span><span class="nm">${c.no} 號 ${c.name}${c.elected?' <span class="elected" title="當選">◎</span>':''}<br><small style="color:var(--mute)">${c.party.replace('無黨籍及未經政黨推薦','無黨籍')}</small></span><span class="v">${c.total_votes}<br><small>${c.total_pct.toFixed(2)}%</small></span></div>`).join('');
+$('#cands').addEventListener('click',e=>{const el=e.target.closest('.cand');if(!el)return;const no=+el.dataset.no;picked.has(no)?picked.delete(no):picked.add(no);applyIsolate()});
+$('#clearPick').onclick=()=>{picked.clear();applyIsolate()};
+$('#modeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;applyMode()});
+$('#showVal').addEventListener('change',()=>{});
+
+// detail panel
+function renderDetail(){
+  const el=$('#detail');
+  if(!selVillage){el.style.display='none';$('#foot').style.display='';return}
+  const v=selVillage, o=votes.villages[v];
+  const rows=cands.map(c=>({c,n:o.votes[c.no],s:villShare[v][c.no]})).sort((a,b)=>b.n-a.n);
+  el.style.display='block'; $('#foot').style.display='none';
+  el.innerHTML=`<h2>${v}（投開票所 ${o.stations.join('、')}；有效票合計 ${villTotal[v]}）</h2><table><tr><th>候選人</th><th>得票</th><th>村內得票率</th></tr>${rows.map(r=>`<tr><td><span class="bar" style="width:${Math.round(r.s*100*1.1)}px;background:${colorOf[r.c.no]}"></span>${r.c.no} ${r.c.name}${r.c.elected?' <span class="elected">◎</span>':''}</td><td>${r.n}</td><td>${(r.s*100).toFixed(1)}%</td></tr>`).join('')}</table><div style="margin-top:6px;text-align:right"><button class="plain" id="clr">關閉</button></div>`;
+  $('#clr').onclick=()=>{selVillage=null;paintVillages();renderDetail()};
+}
+function paintVillages(){Object.entries(villages).forEach(([n,vi])=>vi.mat.color.set(n===selVillage?'#ffe3a3':vi.baseColor))}
+
+// ---- view
+function frameView(){
+  const pts=d1Names.map(v=>villages[v].center);
+  const cx=pts.reduce((a,p)=>a+p[0],0)/pts.length, cy=pts.reduce((a,p)=>a+p[1],0)/pts.length;
+  controls.target.set(cx+10,6,-cy);
+  camera.position.set(cx+8,62,-cy+78);
+  controls.update();
+}
+frameView();
+$('#reset').onclick=frameView;
+
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
+addEventListener('resize',resize); resize();
+
+// ---- interaction
+const ray=new THREE.Raycaster(), mouse=new THREE.Vector2();
+let downAt=null;
+function pick(ev){
+  mouse.set(ev.clientX/innerWidth*2-1,-(ev.clientY/innerHeight)*2+1);
+  ray.setFromCamera(mouse,camera);
+  const hit=ray.intersectObjects(pickables,false).find(h=>!(h.object.userData.kind==='cyl'&&cyls.find(c=>c.mesh===h.object).dim));
+  return hit?hit.object:null;
+}
+renderer.domElement.addEventListener('pointermove',ev=>{
+  const o=pick(ev), tip=$('#tip');
+  if(o&&o.userData.kind==='cyl'){
+    const {village:v,no}=o.userData, c=cands.find(x=>x.no===no);
+    tip.innerHTML=`<b>${v}</b>・${no} 號 ${c.name}${c.elected?' ◎':''}<br>得票 ${votes.villages[v].votes[no]} 票<br>村內得票率 ${(villShare[v][no]*100).toFixed(2)}%<br>全區得票率 ${c.total_pct.toFixed(2)}%`;
+    tip.style.display='block'; tip.style.left=Math.min(ev.clientX+14,innerWidth-190)+'px'; tip.style.top=(ev.clientY+14)+'px';
+    renderer.domElement.style.cursor='pointer';
+  }else if(o){tip.innerHTML=`<b>${o.userData.village}</b><br>有效票合計 ${villTotal[o.userData.village]}`;tip.style.display='block';tip.style.left=Math.min(ev.clientX+14,innerWidth-190)+'px';tip.style.top=(ev.clientY+14)+'px';renderer.domElement.style.cursor='pointer'}
+  else{tip.style.display='none';renderer.domElement.style.cursor='grab'}
+});
+renderer.domElement.addEventListener('pointerleave',()=>$('#tip').style.display='none');
+renderer.domElement.addEventListener('pointerdown',ev=>downAt=[ev.clientX,ev.clientY]);
+renderer.domElement.addEventListener('pointerup',ev=>{
+  if(!downAt||Math.hypot(ev.clientX-downAt[0],ev.clientY-downAt[1])>4)return;
+  const o=pick(ev); selVillage=o?o.userData.village:null; paintVillages(); renderDetail();
+});
+
+// ---- loop
+const tmp=new THREE.Vector3();
+function place(el,pos,dy=0){
+  tmp.copy(pos); tmp.y+=dy; tmp.project(camera);
+  if(tmp.z>1){el.style.display='none';return}
+  el.style.display='';el.style.left=((tmp.x+1)/2*innerWidth)+'px';el.style.top=((1-tmp.y)/2*innerHeight)+'px';
+}
+const showVal=$('#showVal');
+function tick(){
+  requestAnimationFrame(tick);
+  cyls.forEach(c=>{
+    c.h+=(c.th-c.h)*0.15; c.b+=(c.tb-c.b)*0.15;
+    if(c.dim){c.lab.style.display='none';return}
+    c.mesh.scale.y=c.h; c.mesh.position.y=c.baseY+c.b+c.h/2;
+    if(showVal.checked&&!c.dim&&c.th>1.6){tmp.set(c.mesh.position.x+cylR*0.0,c.mesh.position.y,c.mesh.position.z+cylR);place(c.lab,tmp)}else c.lab.style.display='none';
+  });
+  nameLabs.forEach(l=>place(l.el,l.pos,0.2));
+  controls.update(); renderer.render(scene,camera);
+}
+applyMode(); applyIsolate(); tick();
+</script>
+</body>
+</html>

@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>屏東縣議員第3選區 3D 得票圖</title>
+<style>
+  :root{--bg:#eef1f5;--panel:#ffffffee;--ink:#1d2430;--mute:#6b7685;--line:#d6dce5;--accent:#2f6fdb}
+  @media (prefers-color-scheme:dark){:root{--bg:#161a21;--panel:#212733ee;--ink:#e8ecf2;--mute:#97a1b0;--line:#343c4b;--accent:#6aa0ff}}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow:hidden}
+  #stage{position:fixed;inset:0} canvas{display:block}
+  .panel{z-index:4;position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;backdrop-filter:blur(6px)}
+  #head{top:12px;left:12px;width:min(360px,calc(100vw - 24px))}
+  #head h1{font-size:16px;margin:0 0 4px}
+  #head p{margin:0;font-size:12px;color:var(--mute);line-height:1.5}
+  .nav{display:flex;gap:6px;margin-bottom:8px;font-size:12px}
+  .nav a{color:var(--mute);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+  .nav a.cur{background:var(--accent);border-color:var(--accent);color:#fff}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{border:0;background:transparent;color:var(--ink);padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+  .seg button.on{background:var(--accent);color:#fff}
+  label.chk{font-size:13px;display:inline-flex;gap:4px;align-items:center;cursor:pointer}
+  button.plain{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;padding:5px 9px;font:inherit;font-size:12px;cursor:pointer}
+  button.plain:hover{background:rgba(127,127,127,.15)}
+  .towns button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .lab.vname{font-size:12px;font-weight:600}
+  .towns{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+  #legend{top:12px;right:12px;width:min(285px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto}
+  #legend h2,#detail h2{font-size:13px;margin:0 0 6px;color:var(--mute);font-weight:600}
+  .party{display:flex;justify-content:space-between;align-items:center;margin:8px 0 2px;font-size:12px;color:var(--mute)}
+  .cand{display:flex;gap:8px;align-items:center;padding:4px 6px;border-radius:8px;cursor:pointer;font-size:13px}
+  .cand:hover{background:rgba(127,127,127,.12)}
+  .cand.sel{outline:2px solid var(--accent)}
+  .cand .sw{width:14px;height:14px;border-radius:4px;flex:none}
+  .cand .nm{flex:1}
+  .cand .v{color:var(--mute);font-variant-numeric:tabular-nums;text-align:right}
+  .elected{color:#d9534f;font-weight:700}
+  #detail{left:12px;bottom:12px;width:min(350px,calc(100vw - 24px));max-height:52vh;overflow:auto;display:none}
+  #detail table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+  #detail td,#detail th{padding:3px 4px;text-align:right;border-bottom:1px solid var(--line)}
+  #detail td:first-child,#detail th:first-child{text-align:left}
+  .bar{display:inline-block;height:8px;border-radius:3px;vertical-align:middle;margin-right:4px}
+  #foot{left:12px;bottom:12px;font-size:11px;color:var(--mute);max-width:min(430px,calc(100vw - 24px));line-height:1.5}
+  #tip{position:fixed;pointer-events:none;display:none;background:#111c;color:#fff;border-radius:8px;padding:7px 10px;font-size:12px;line-height:1.55;z-index:5;white-space:nowrap}
+  .lab{position:fixed;left:0;top:0;pointer-events:none;font-weight:700;font-size:13px;transform:translate(-50%,-50%);text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 6px var(--bg);white-space:nowrap}
+  .lab.town{font-size:15px;opacity:.85}
+  .val{position:fixed;left:0;top:0;pointer-events:none;font-size:11px;font-weight:700;color:#fff;transform:translate(-50%,-50%);text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap;font-variant-numeric:tabular-nums}
+  #msg{position:fixed;inset:0;display:grid;place-items:center;font-size:14px;color:var(--mute)}
+  @media (max-width:720px){#legend{top:auto;bottom:12px;max-height:38vh}#foot{display:none}#detail{bottom:calc(38vh + 24px)}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="msg">載入資料中…</div>
+
+<div id="head" class="panel">
+  <div class="nav"><a href="index.html">萬巒鄉 鄉民代表第1選區</a><a href="council3.html" class="cur">屏東縣議員第3選區</a></div>
+  <h1 id="title"></h1>
+  <p id="sub"></p>
+  <div class="row">
+    <div class="seg" id="modeSeg"><button data-m="votes">得票數</button><button data-m="share" class="on">得票率</button></div>
+    <label class="chk"><input type="checkbox" id="showVal" checked>顯示數字（點村）</label>
+    <button class="plain" id="reset">全區視角</button>
+  </div>
+  <div class="towns" id="towns"></div>
+  <div id="townInfo" style="font-size:12px;color:var(--mute);margin-top:6px"></div>
+</div>
+
+<div id="legend" class="panel"><h2>候選人（可多選；未選＝全部）</h2><button class="plain" id="clearPick">顯示全部</button><div id="cands"></div></div>
+<div id="detail" class="panel"></div>
+<div id="foot" class="panel"></div>
+<div id="tip"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const $=s=>document.querySelector(s);
+
+let votes, geo;
+try{
+  [votes,geo]=await Promise.all([
+    fetch('data/pingtung_council3_votes.json').then(r=>r.json()),
+    fetch('data/pingtung_council3_villages.geojson').then(r=>r.json())
+  ]);
+}catch(e){$('#msg').textContent='資料載入失敗：請用本機伺服器開啟（例如 python3 -m http.server）。';throw e}
+$('#msg').remove();
+
+// ---- 政黨顏色與排序（同政黨為同色系深淺）
+const FAM={'中國國民黨':['#1b4f9c','#3b78c8','#6aa3e6','#9cc4f2'],'民主進步黨':['#17803a','#37a55a','#69c985','#a0deb0'],'其他':['#d9822b','#e6b04a','#8d6e4a','#c75c5c','#7f8793','#b9a98e']};
+const grp=p=>p==='中國國民黨'||p==='民主進步黨'?p:'其他';
+const GORDER=['中國國民黨','民主進步黨','其他'];
+const GLABEL={'中國國民黨':'中國國民黨','民主進步黨':'民主進步黨','其他':'無黨籍及其他'};
+const cands=[...votes.candidates].sort((a,b)=>GORDER.indexOf(grp(a.party))-GORDER.indexOf(grp(b.party))||a.no-b.no);
+const colorOf={}, cnt={};
+cands.forEach(c=>{const g=grp(c.party);cnt[g]=(cnt[g]||0);colorOf[c.no]=FAM[g][cnt[g]%FAM[g].length];cnt[g]++;c.group=g});
+const candBy=Object.fromEntries(cands.map(c=>[c.no,c]));
+
+$('#title').textContent=votes.election.replace('屏東縣 ','屏東縣');
+$('#sub').textContent=`應選 ${votes.seats} 席・候選人 ${cands.length} 位・投開票所 ${votes.reported}・資料時間 ${votes.data_time}`;
+$('#foot').innerHTML=`資料來源：中央選舉委員會（${votes.data_time} 開票資料）；村界：taiwan-atlas（2021 版）。投開票所以「村里長」頁面的清單對應到村。每村一根圓柱，整根＝該村 100%，各段為村內得票率，依政黨由下而上堆疊。`;
+
+// ---- 村資料
+const V=votes.villages; // key -> {town,village,stations,votes}
+const total={}, share={};
+for(const [k,o] of Object.entries(V)){const t=Object.values(o.votes).reduce((a,b)=>a+b,0);total[k]=t;share[k]=Object.fromEntries(Object.entries(o.votes).map(([n,x])=>[n,t?x/t:0]))}
+const maxTotal=Math.max(...Object.values(total));
+
+// ---- 投影
+const S=1000;
+let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;
+const walk=(c,f)=>typeof c[0]==='number'?f(c):c.forEach(x=>walk(x,f));
+geo.features.forEach(ft=>walk(ft.geometry.coordinates,([x,y])=>{a0=Math.min(a0,x);a1=Math.max(a1,x);b0=Math.min(b0,y);b1=Math.max(b1,y)}));
+const lon0=(a0+a1)/2,lat0=(b0+b1)/2,kx=Math.cos(lat0*Math.PI/180);
+const proj=([lo,la])=>[(lo-lon0)*kx*S,(la-lat0)*S];
+
+// ---- three
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); $('#stage').appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const syncBg=()=>{scene.background=new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim())};
+syncBg(); matchMedia('(prefers-color-scheme:dark)').addEventListener('change',syncBg);
+const camera=new THREE.PerspectiveCamera(40,1,1,6000);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8899aa,1.1));
+const sun=new THREE.DirectionalLight(0xffffff,1.4); sun.position.set(-150,300,200); scene.add(sun);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true; controls.maxPolarAngle=Math.PI*0.48; controls.minDistance=15; controls.maxDistance=1200;
+
+const inRing=(pt,r)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const[xi,yi]=r[i],[xj,yj]=r[j];if((yi>pt[1])!==(yj>pt[1])&&pt[0]<(xj-xi)*(pt[1]-yi)/(yj-yi)+xi)c=!c}return c};
+function distSeg(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;let t=l?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)}
+function inscribed(rings){
+  const o=rings[0];let[x0,y0,x1,y1]=[1e9,1e9,-1e9,-1e9];
+  o.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)});
+  let best={d:-1,p:[(x0+x1)/2,(y0+y1)/2]};const N=40;
+  for(let i=0;i<=N;i++)for(let j=0;j<=N;j++){
+    const p=[x0+(x1-x0)*i/N,y0+(y1-y0)*j/N];
+    if(!inRing(p,o)||rings.slice(1).some(h=>inRing(p,h)))continue;
+    let d=1e9;rings.forEach(r=>{for(let k=0;k<r.length;k++)d=Math.min(d,distSeg(p,r[k],r[(k+1)%r.length]))});
+    if(d>best.d)best={d,p};
+  }
+  return best;
+}
+
+// ---- 村區塊
+const townNames=[...new Set(geo.features.map(f=>f.properties.town))];
+const TINT=['#d4e2f3','#e3ebf5','#d9e8dc'];
+const mapGroup=new THREE.Group();scene.add(mapGroup);
+const vil={}; const polyPick=[];
+const townBox={};
+for(const ft of geo.features){
+  const {key,name,town}=ft.properties;
+  const polys=ft.geometry.type==='Polygon'?[ft.geometry.coordinates]:ft.geometry.coordinates;
+  const base=new THREE.Color(TINT[townNames.indexOf(town)%TINT.length]);
+  const mat=new THREE.MeshStandardMaterial({color:base.clone(),roughness:.9});
+  let best=null; const meshes=[],lines=[];
+  for(const poly of polys){
+    const rings=poly.map(r=>r.map(proj));
+    const shape=new THREE.Shape(rings[0].map(([x,y])=>new THREE.Vector2(x,y)));
+    rings.slice(1).forEach(h=>shape.holes.push(new THREE.Path(h.map(([x,y])=>new THREE.Vector2(x,y)))));
+    const g=new THREE.ExtrudeGeometry(shape,{depth:1,bevelEnabled:false});g.rotateX(-Math.PI/2);
+    const m=new THREE.Mesh(g,mat);m.userData={kind:'village',key};mapGroup.add(m);polyPick.push(m);meshes.push(m);
+    rings.forEach(r=>{const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints([...r,r[0]].map(([x,y])=>new THREE.Vector3(x,1.05,-y))),new THREE.LineBasicMaterial({color:0x7d8ea8}));mapGroup.add(ln);lines.push(ln)});
+    const ins=inscribed(rings); if(!best||ins.d>best.d)best=ins;
+    const tb=townBox[town]||(townBox[town]=[1e9,1e9,-1e9,-1e9]);
+    rings[0].forEach(([x,y])=>{tb[0]=Math.min(tb[0],x);tb[1]=Math.min(tb[1],y);tb[2]=Math.max(tb[2],x);tb[3]=Math.max(tb[3],y)});
+  }
+  vil[key]={mat,base,center:best.p,r:best.d,name,town,objs:[...meshes,...lines]};
+}
+
+// ---- 堆疊圓柱（共用幾何；以 scale 控制半徑與高度）
+const unitCyl=new THREE.CylinderGeometry(1,1,1,24);
+const cylGroup=new THREE.Group();scene.add(cylGroup);
+const H=42;
+const cyls=[], byMesh=new Map(), byVillage={};
+for(const key of Object.keys(V)){
+  const vi=vil[key]; const R=Math.min(Math.max(vi.r*0.5,1.0),4.2); vi.R=R;
+  byVillage[key]=[];
+  for(const c of cands){
+    const mat=new THREE.MeshStandardMaterial({color:colorOf[c.no],roughness:.5,metalness:.05});
+    const mesh=new THREE.Mesh(unitCyl,mat);
+    mesh.position.set(vi.center[0],1,-vi.center[1]); mesh.scale.set(R,0.01,R);
+    mesh.userData={kind:'cyl'}; cylGroup.add(mesh);
+    const o={mesh,key,no:c.no,share:share[key][c.no],h:0.01,b:0,th:0.01,tb:0,dim:false};
+    cyls.push(o);byMesh.set(mesh,o);byVillage[key].push(o);
+  }
+}
+
+// ---- 狀態
+let mode='share',picked=new Set(),selKey=null,curTowns=new Set();
+const vis=k=>curTowns.size===0||curTowns.has(V[k].town);
+const fmt=o=>mode==='votes'?String(V[o.key].votes[o.no]):(o.share*100).toFixed(1)+'%';
+function applyMode(){
+  for(const key of Object.keys(V)){
+    const Ht=(mode==='votes'?total[key]/maxTotal:1)*(curTowns.size?H*0.65:H);let cum=0;
+    const vv=vil[key];vv.RR=vv.R;
+    for(const o of byVillage[key]){
+      o.mesh.scale.x=o.mesh.scale.z=vv.RR;
+      o.dim=!vis(key)||(picked.size>0&&!picked.has(o.no));
+      if(o.dim){o.th=0.01;o.h=0.01;o.tb=cum;o.b=cum;o.mesh.visible=false;continue}
+      o.mesh.visible=true;o.th=Math.max(0.05,o.share*Ht);o.tb=cum;cum+=o.share*Ht;
+    }
+  }
+  document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
+  renderDetail();
+}
+function paintVillages(){for(const [k,v] of Object.entries(vil))v.mat.color.copy(k===selKey?new THREE.Color('#ffe3a3'):v.base)}
+function applyPick(){document.querySelectorAll('.cand').forEach(el=>el.classList.toggle('sel',picked.has(+el.dataset.no)));applyMode()}
+
+// 圖例（依政黨分組）
+$('#cands').innerHTML=GORDER.map(g=>{
+  const list=cands.filter(c=>c.group===g);if(!list.length)return'';
+  return `<div class="party"><span>${GLABEL[g]}</span><button class="plain" data-g="${g}">整組選取</button></div>`+list.map(c=>`<div class="cand" data-no="${c.no}"><span class="sw" style="background:${colorOf[c.no]}"></span><span class="nm">${c.no} 號 ${c.name}${c.elected?' <span class="elected" title="當選">◎</span>':''}</span><span class="v">${c.total_votes.toLocaleString()}<br><small>${c.total_pct.toFixed(2)}%</small></span></div>`).join('');
+}).join('');
+$('#cands').addEventListener('click',e=>{
+  const gb=e.target.closest('button[data-g]');
+  if(gb){const ids=cands.filter(c=>c.group===gb.dataset.g).map(c=>c.no);const all=ids.every(n=>picked.has(n));ids.forEach(n=>all?picked.delete(n):picked.add(n));applyPick();return}
+  const el=e.target.closest('.cand');if(!el)return;const no=+el.dataset.no;picked.has(no)?picked.delete(no):picked.add(no);applyPick();
+});
+$('#clearPick').onclick=()=>{picked.clear();applyPick()};
+$('#modeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;applyMode()});
+
+// 明細
+function renderDetail(){
+  const el=$('#detail');
+  if(!selKey){el.style.display='none';$('#foot').style.display='';return}
+  const o=V[selKey];
+  const rows=cands.map(c=>({c,n:o.votes[c.no],s:share[selKey][c.no]})).sort((a,b)=>b.n-a.n);
+  el.style.display='block';$('#foot').style.display='none';
+  el.innerHTML=`<h2>${o.town} ${o.village}（投開票所 ${o.stations.length} 個；有效票 ${total[selKey].toLocaleString()}）</h2><table><tr><th>候選人</th><th>得票</th><th>村內得票率</th></tr>${rows.map(r=>`<tr><td><span class="bar" style="width:${Math.round(r.s*100*1.2)}px;background:${colorOf[r.c.no]}"></span>${r.c.no} ${r.c.name}${r.c.elected?' <span class="elected">◎</span>':''}</td><td>${r.n}</td><td>${(r.s*100).toFixed(1)}%</td></tr>`).join('')}</table><div style="margin-top:6px;text-align:right"><button class="plain" id="clr">關閉</button></div>`;
+  $('#clr').onclick=()=>{selKey=null;paintVillages();renderDetail()};
+}
+
+// 鄉鎮標籤與快速飛覽
+const townLabs=townNames.map(t=>{const b=townBox[t];const el=document.createElement('div');el.className='lab town';el.textContent=t;document.body.appendChild(el);return{el,pos:new THREE.Vector3((b[0]+b[2])/2,2,-(b[1]+b[3])/2),t}});
+$('#towns').innerHTML=townNames.map(t=>`<button class="plain" data-t="${t}">${t}</button>`).join('');
+let fly=null;
+function flyTo(tx,tz,dist,dur=700){fly={t0:performance.now(),dur,fromT:controls.target.clone(),fromP:camera.position.clone(),toT:new THREE.Vector3(tx,5,tz),toP:new THREE.Vector3(tx+dist*0.05,dist*0.72,tz+dist*0.78)}}
+function frameAll(){flyTo((0),(0),Math.max(a1-a0,(b1-b0)/1.0)*S*0.85*1.05,1)}
+const vLabs=Object.keys(V).map(k=>{const el=document.createElement('div');el.className='lab vname';el.textContent=V[k].village;el.style.display='none';document.body.appendChild(el);return{k,el}});
+function applyTown(){
+  for(const [k,v] of Object.entries(vil)){const on=vis(k);v.objs.forEach(o=>o.visible=on)}
+  if(selKey&&!vis(selKey)){selKey=null;paintVillages()}
+  document.querySelectorAll('#towns button').forEach(b=>b.classList.toggle('on',curTowns.has(b.dataset.t)));
+  $('#townInfo').textContent=curTowns.size?`${[...curTowns].join('、')}・${Object.keys(V).filter(vis).length} 村（可再點選其他鄉鎮多選；「全區視角」返回）`:'';
+  applyMode();
+}
+$('#towns').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const t=b.dataset.t;curTowns.has(t)?curTowns.delete(t):curTowns.add(t);applyTown();
+  if(!curTowns.size){flyTo(0,0,560);return}
+  let bx=[1e9,1e9,-1e9,-1e9];curTowns.forEach(n=>{const q=townBox[n];bx=[Math.min(bx[0],q[0]),Math.min(bx[1],q[1]),Math.max(bx[2],q[2]),Math.max(bx[3],q[3])]});
+  flyTo((bx[0]+bx[2])/2,-(bx[1]+bx[3])/2,Math.max(bx[2]-bx[0],bx[3]-bx[1])*1.2+35);
+});
+$('#reset').onclick=()=>{curTowns.clear();applyTown();flyTo(0,0,560)};
+controls.target.set(0,5,0);camera.position.set(10,420,430);controls.update();
+
+function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+
+// ---- 互動
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
+function pick(ev){
+  mouse.set(ev.clientX/innerWidth*2-1,-(ev.clientY/innerHeight)*2+1);ray.setFromCamera(mouse,camera);
+  const hits=ray.intersectObjects([...cylGroup.children.filter(m=>m.visible),...polyPick.filter(m=>m.visible)],false);
+  return hits.length?hits[0].object:null;
+}
+let pend=null;
+const tip=$('#tip');
+renderer.domElement.addEventListener('pointermove',ev=>{
+  if(pend)return;pend=requestAnimationFrame(()=>{pend=null;
+    const o=pick(ev);
+    if(!o){tip.style.display='none';renderer.domElement.style.cursor='grab';return}
+    let html;
+    if(o.userData.kind==='cyl'){
+      const c=byMesh.get(o),cd=candBy[c.no],v=V[c.key];
+      const rank=Object.entries(v.votes).sort((a,b)=>b[1]-a[1]).findIndex(([n])=>+n===c.no)+1;
+      html=`<b>${v.town} ${v.village}</b><br>${c.no} 號 ${cd.name}${cd.elected?' ◎':''}（${cd.party.replace('無黨籍及未經政黨推薦','無黨籍')}）<br>得票 ${v.votes[c.no]} 票・村內第 ${rank} 名<br>村內得票率 ${(c.share*100).toFixed(2)}%・全區 ${cd.total_pct.toFixed(2)}%`;
+    }else{const v=V[o.userData.key];html=`<b>${v.town} ${v.village}</b><br>有效票 ${total[o.userData.key].toLocaleString()}（點選查看明細）`}
+    tip.innerHTML=html;tip.style.display='block';tip.style.left=Math.min(ev.clientX+14,innerWidth-260)+'px';tip.style.top=Math.min(ev.clientY+14,innerHeight-90)+'px';
+    renderer.domElement.style.cursor='pointer';
+  });
+});
+renderer.domElement.addEventListener('pointerleave',()=>tip.style.display='none');
+let downAt=null;
+renderer.domElement.addEventListener('pointerdown',ev=>downAt=[ev.clientX,ev.clientY]);
+renderer.domElement.addEventListener('pointerup',ev=>{
+  if(!downAt||Math.hypot(ev.clientX-downAt[0],ev.clientY-downAt[1])>4)return;
+  const o=pick(ev);selKey=o?(o.userData.kind==='cyl'?byMesh.get(o).key:o.userData.key):null;paintVillages();renderDetail();
+});
+
+// ---- 選取村的數字標籤（共用 14 個）
+const valLabs=cands.map(()=>{const el=document.createElement('div');el.className='val';document.body.appendChild(el);return el});
+const tmp=new THREE.Vector3();
+function place(el,x,y,z){tmp.set(x,y,z).project(camera);if(tmp.z>1){el.style.display='none';return}el.style.display='';el.style.left=((tmp.x+1)/2*innerWidth)+'px';el.style.top=((1-tmp.y)/2*innerHeight)+'px'}
+const showVal=$('#showVal');
+function tick(now){
+  requestAnimationFrame(tick);
+  if(fly){const k=Math.min(1,(now-fly.t0)/fly.dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;controls.target.lerpVectors(fly.fromT,fly.toT,e);camera.position.lerpVectors(fly.fromP,fly.toP,e);if(k>=1)fly=null}
+  for(const o of cyls){
+    if(o.dim)continue;
+    o.h+=(o.th-o.h)*0.18;o.b+=(o.tb-o.b)*0.18;
+    o.mesh.scale.y=o.h;o.mesh.position.y=1+o.b+o.h/2;
+  }
+  townLabs.forEach(l=>{if(curTowns.size){l.el.style.display='none';return}tmp.copy(l.pos).project(camera);l.el.style.display=tmp.z>1?'none':'';l.el.style.left=((tmp.x+1)/2*innerWidth)+'px';l.el.style.top=((1-tmp.y)/2*innerHeight)+'px'});
+  vLabs.forEach(l=>{if(!curTowns.size||!vis(l.k)){l.el.style.display='none';return}const v=vil[l.k];place(l.el,v.center[0],1.3,-v.center[1]+(v.RR||v.R)+1.3)});
+  valLabs.forEach(e=>e.style.display='none');
+  if(selKey&&showVal.checked){
+    const list=byVillage[selKey];const R=vil[selKey].RR||vil[selKey].R;
+    list.forEach((o,i)=>{if(o.dim||o.th<2.5)return;place(valLabs[i],o.mesh.position.x,o.mesh.position.y,o.mesh.position.z+R);valLabs[i].textContent=fmt(o)});
+  }
+  controls.update();renderer.render(scene,camera);
+}
+paintVillages();applyPick();
+camera.lookAt(controls.target);
+tick(performance.now());
+</script>
+</body>
+</html>
