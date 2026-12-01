@@ -5,6 +5,7 @@
 - `index.html`：萬巒鄉 鄉民代表 第1選舉區（5 村、8 位候選人）
 - `council3.html`：屏東縣議員 第3選舉區（9 鄉鎮、114 村、14 位候選人）
 - `township.html`：潮州鎮、萬巒、內埔、竹田、新埤、枋寮六鄉鎮（95 村里）的鄉鎮長、村里長與鄉鎮市民代表（19 個選區），可切換類型、選鄉鎮／選區
+- `compare.html`：跨類型候選人比較——最多選 6 位（可混合縣議員、鄉鎮長、鄉鎮市民代表、村里長），每村並排長條顯示各自得票數／得票率
 - `data/`：各投開票所／各村得票 JSON、村界 GeoJSON（taiwan-atlas，2021 版）
 - `scripts/`：下載與解析腳本（`fetch_council3.py`、`parse_council3.py`、`fetch_township.py`、`fetch_tmayor.py`、`parse_township.py`、`parse_cec.py`）
 
