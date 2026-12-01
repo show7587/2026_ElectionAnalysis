@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>六鄉鎮 村里長與民代 3D 得票圖</title>
+<title>六鄉鎮 鄉鎮長、村里長與民代 3D 得票圖</title>
 <style>
   :root{--bg:#eef1f5;--panel:#ffffffee;--ink:#1d2430;--mute:#6b7685;--line:#d6dce5;--accent:#2f6fdb;--gray:#c9ced6}
   @media (prefers-color-scheme:dark){:root{--bg:#161a21;--panel:#212733ee;--ink:#e8ecf2;--mute:#97a1b0;--line:#343c4b;--accent:#6aa0ff;--gray:#4a5262}}
@@ -61,11 +61,11 @@
 <div id="msg">載入資料中…</div>
 
 <div id="head" class="panel">
-  <div class="nav"><a href="index.html">萬巒鄉 鄉民代表第1選區</a><a href="council3.html">屏東縣議員第3選區</a><a href="township.html" class="cur">六鄉鎮 村里長／鄉民代表</a></div>
+  <div class="nav"><a href="index.html">萬巒鄉 鄉民代表第1選區</a><a href="council3.html">屏東縣議員第3選區</a><a href="township.html" class="cur">六鄉鎮 鄉鎮長／村里長／鄉民代表</a></div>
   <h1 id="title"></h1>
   <p id="sub"></p>
   <div class="row">
-    <div class="seg" id="typeSeg"><button data-t="mayor" class="on">村里長</button><button data-t="rep">鄉鎮市民代表</button></div>
+    <div class="seg" id="typeSeg"><button data-t="mayor" class="on">村里長</button><button data-t="tmayor">鄉鎮長</button><button data-t="rep">鄉鎮市民代表</button></div>
   </div>
   <div class="row">
     <div class="seg" id="modeSeg"><button data-m="votes">得票數</button><button data-m="share" class="on">得票率</button></div>
@@ -116,6 +116,16 @@ for(const [key,m] of Object.entries(D.mayor)){
   m.winner=(cs.find(c=>c.elected)||cs[0]);
   mayorSegs[key]=cs.map((c,i)=>({kind:'mayor',key,rank:i+1,id:i+1,name:c.name,party:c.party,elected:c.elected,votes:c.votes,share:m.total?c.votes/m.total:0,color:RANKC[Math.min(i,4)]}));
   maxMayorRank=Math.max(maxMayorRank,cs.length);
+}
+// ---- 區塊資料：鄉鎮長（各鄉鎮候選人相同；各村依得票排名）
+const tmSegs={}, tmTotal={}; let maxTmRank=0;
+for(const [tc,t] of Object.entries(D.tmayor)){
+  for(const [key,v] of Object.entries(t.villages)){
+    tmTotal[key]=v.total;
+    const cs=t.candidates.map(c=>({c,votes:v.votes[c.no]||0})).sort((a,b)=>b.votes-a.votes);
+    tmSegs[key]=cs.map((x,i)=>({kind:'tmayor',key,rank:i+1,id:i+1,no:x.c.no,name:x.c.name,party:x.c.party,elected:x.c.elected,votes:x.votes,share:v.total?x.votes/v.total:0,color:RANKC[Math.min(i,4)],cand:x.c}));
+    maxTmRank=Math.max(maxTmRank,cs.length);
+  }
 }
 // ---- 區塊資料：鄉民代表（每個選區獨立）
 const repSegs={}, repInfo={}, villDist={}; // repInfo[tc][dd]={cands(sorted),colorOf,candBy,total}
@@ -207,24 +217,26 @@ function makeMesh(s){
   byMesh.set(mesh,s);allSegs.push(s);
 }
 Object.values(mayorSegs).forEach(a=>a.forEach(makeMesh));
+Object.values(tmSegs).forEach(a=>a.forEach(makeMesh));
 Object.values(repSegs).forEach(a=>a.forEach(makeMesh));
 
 // ---- 狀態
 let type='mayor',mode='share',picked=new Set(),selKey=null;
 let mTowns=new Set();                 // 村里長：可多選鄉鎮
 let rTown='120',rDist='01';           // 鄉民代表：單選鄉鎮＋選區
-const visPoly=k=>type==='mayor'?(mTowns.size===0||mTowns.has(keyTown[k])):keyTown[k]===rTown;
-const visCyl=k=>type==='mayor'?visPoly(k):(keyTown[k]===rTown&&villDist[k]===rDist);
-const segsOf=k=>type==='mayor'?mayorSegs[k]:(visCyl(k)?repSegs[k]:[]);
+const isRank=()=>type!=='rep';
+const visPoly=k=>isRank()?(mTowns.size===0||mTowns.has(keyTown[k])):keyTown[k]===rTown;
+const visCyl=k=>isRank()?visPoly(k):(keyTown[k]===rTown&&villDist[k]===rDist);
+const segsOf=k=>type==='mayor'?mayorSegs[k]:type==='tmayor'?tmSegs[k]:(visCyl(k)?repSegs[k]:[]);
 const curInfo=()=>repInfo[rTown][rDist];
 const fmt=s=>mode==='votes'?String(s.votes):(s.share*100).toFixed(1)+'%';
 
 function applyMode(){
   allSegs.forEach(s=>{s.dim=true;s.mesh.visible=false});
   const act=Object.keys(vil).filter(k=>visCyl(k));
-  const totalOf=k=>type==='mayor'?D.mayor[k].total:repInfo[keyTown[k]][villDist[k]].villages[k].total;
+  const totalOf=k=>type==='mayor'?D.mayor[k].total:type==='tmayor'?tmTotal[k]:repInfo[keyTown[k]][villDist[k]].villages[k].total;
   const maxT=Math.max(1,...act.map(totalOf));
-  const multi=type==='mayor'?mTowns.size>0:true;
+  const multi=isRank()?mTowns.size>0:true;
   for(const k of act){
     const Ht=(mode==='votes'?totalOf(k)/maxT:1)*(multi?H*0.65:H);let cum=0;
     for(const s of segsOf(k)){
@@ -248,11 +260,15 @@ function paintVillages(){
 // ---- 圖例
 function renderLegend(){
   const box=$('#cands');
-  if(type==='mayor'){
-    $('#legTitle').textContent='村里長・依得票名次上色（可多選；未選＝全部）';
-    const nv=Object.values(D.mayor), count=r=>nv.filter(m=>m.candidates.length>=r).length;
-    const rows=[];for(let r=1;r<=maxMayorRank;r++)rows.push(`<div class="cand" data-id="${r}"><span class="sw" style="background:${RANKC[Math.min(r-1,4)]}"></span><span class="nm">${RANKN[r-1]||('第 '+r+' 名')}${r===1?' <span class="elected">◎ 當選</span>':''}</span><span class="v">${count(r)} 村</span></div>`);
-    box.innerHTML=rows.join('')+`<div style="font-size:12px;color:var(--mute);margin-top:8px;line-height:1.5">無對手（僅 1 位候選人）：${nv.filter(m=>!m.contested).length} 村，整根為第 1 名單色。滑鼠移上去或點村可看姓名與得票。</div>`;
+  if(isRank()){
+    const isM=type==='mayor', segMap=isM?mayorSegs:tmSegs, maxR=isM?maxMayorRank:maxTmRank;
+    $('#legTitle').textContent=(isM?'村里長':'鄉鎮長')+'・依得票名次上色（可多選；未選＝全部）';
+    const keys=Object.keys(segMap).filter(k=>mTowns.size===0||mTowns.has(keyTown[k])), count=r=>keys.filter(k=>segMap[k].length>=r).length;
+    const rows=[];for(let r=1;r<=maxR;r++)if(count(r)>0)rows.push(`<div class="cand" data-id="${r}"><span class="sw" style="background:${RANKC[Math.min(r-1,4)]}"></span><span class="nm">${RANKN[r-1]||('第 '+r+' 名')}${isM&&r===1?' <span class="elected">◎ 當選</span>':''}</span><span class="v">${count(r)} 村</span></div>`);
+    let extra='';
+    if(isM)extra=`無對手（僅 1 位候選人）：${keys.filter(k=>!D.mayor[k].contested).length} 村，整根為第 1 名單色。滑鼠移上去或點村可看姓名與得票。`;
+    else extra='<b>各鄉鎮長候選人（全鄉得票）</b>'+TOWNS.filter(t=>mTowns.size===0||mTowns.has(t.code)).map(t=>`<div style="margin-top:6px"><span style="color:var(--ink)">${t.name}</span><br>`+D.tmayor[t.code].candidates.slice().sort((a,b)=>b.votes-a.votes).map(c=>`${c.elected?'<span class="elected">◎</span>':'　'}${c.name} <small>${shortParty(c.party)}</small>　${c.votes.toLocaleString()}（${c.pct.toFixed(2)}%）`).join('<br>')+'</div>').join('')+'<div style="margin-top:6px">每村顏色依「該村內」的得票名次，不代表固定某位候選人；姓名請看滑鼠提示或點村明細。</div>';
+    box.innerHTML=rows.join('')+`<div style="font-size:12px;color:var(--mute);margin-top:8px;line-height:1.5">${extra}</div>`;
   }else{
     const info=curInfo(),tn=townByCode[rTown].name;
     $('#legTitle').textContent=`${tn} 第 ${+rDist} 選舉區・應選 ${info.seats} 席・${info.cands.length} 位候選人（可多選；未選＝全部）`;
@@ -281,6 +297,9 @@ function renderDetail(){
   if(type==='mayor'){
     const m=D.mayor[k];
     h=`<h2>${tn} ${m.village}・村里長（應選 ${m.seats}・有效票 ${m.total.toLocaleString()}${m.contested?'':'・無對手'}）</h2><table><tr><th>候選人</th><th>得票</th><th>得票率</th></tr>${mayorSegs[k].map(s=>`<tr><td><span class="bar" style="width:${Math.round(s.share*100*1.2)}px;background:${s.color}"></span>${s.name}${s.elected?' <span class="elected">◎</span>':''} <small style="color:var(--mute)">${shortParty(s.party)}</small></td><td>${s.votes}</td><td>${(s.share*100).toFixed(1)}%</td></tr>`).join('')}</table>`;
+  }else if(type==='tmayor'){
+    const t=D.tmayor[keyTown[k]],v=t.villages[k];
+    h=`<h2>${tn} ${v.village}・鄉鎮長（有效票 ${v.total.toLocaleString()}・投開票所 ${v.stations.length} 個）</h2><table><tr><th>候選人</th><th>得票</th><th>村內</th><th>全鄉</th></tr>${tmSegs[k].map(s=>`<tr><td><span class="bar" style="width:${Math.round(s.share*100*1.0)}px;background:${s.color}"></span>${s.name}${s.elected?' <span class="elected">◎</span>':''} <small style="color:var(--mute)">${shortParty(s.party)}</small></td><td>${s.votes}</td><td>${(s.share*100).toFixed(1)}%</td><td>${s.cand.pct.toFixed(1)}%</td></tr>`).join('')}</table>`;
   }else{
     const info=curInfo(),v=info.villages[k];
     const rows=repSegs[k].slice().sort((a,b)=>b.votes-a.votes);
@@ -297,6 +316,7 @@ const vLabs=Object.keys(vil).map(k=>{const el=document.createElement('div');el.c
 function setVLabels(){
   vLabs.forEach(l=>{const k=l.k,n=vName[k];
     if(type==='mayor'){const m=D.mayor[k];l.el.innerHTML=`${n}<small>◎${m.winner.name}${m.contested?'':'（無對手）'}</small>`}
+    else if(type==='tmayor'){const sg=tmSegs[k][0];l.el.innerHTML=`${n}<small>${sg.name}${sg.elected?'◎':''}</small>`}
     else l.el.textContent=n});
 }
 let fly=null;
@@ -304,17 +324,21 @@ function flyTo(tx,tz,dist,dur=700){fly={t0:performance.now(),dur,fromT:controls.
 function frameCurrent(){
   let bx=[1e9,1e9,-1e9,-1e9];
   const add=q=>{bx=[Math.min(bx[0],q[0]),Math.min(bx[1],q[1]),Math.max(bx[2],q[2]),Math.max(bx[3],q[3])]};
-  if(type==='mayor'){
+  if(isRank()){
     if(!mTowns.size){flyTo(0,0,ALLD);return}
     mTowns.forEach(c=>add(townBox[c]));
   }else Object.keys(vil).filter(visCyl).forEach(k=>add(vil[k].box));
   flyTo((bx[0]+bx[2])/2,-(bx[1]+bx[3])/2,Math.max(bx[2]-bx[0],bx[3]-bx[1])*1.2+35);
 }
 function renderChips(){
-  $('#towns').innerHTML=`<span class="lbl">鄉鎮${type==='mayor'?'（可多選）':''}</span>`+TOWNS.map(t=>`<button class="plain ${(type==='mayor'?mTowns.has(t.code):rTown===t.code)?'on':''}" data-c="${t.code}">${t.name}</button>`).join('');
+  $('#towns').innerHTML=`<span class="lbl">鄉鎮${isRank()?'（可多選）':''}</span>`+TOWNS.map(t=>`<button class="plain ${(isRank()?mTowns.has(t.code):rTown===t.code)?'on':''}" data-c="${t.code}">${t.name}</button>`).join('');
   $('#dists').innerHTML=type==='rep'?`<span class="lbl">選區</span>`+townByCode[rTown].districts.map(dd=>{const i=repInfo[rTown][dd];return `<button class="plain ${rDist===dd?'on':''}" data-d="${dd}" title="應選 ${i.seats} 席・${i.cands.length} 位候選人">第 ${+dd} 選區</button>`}).join(''):'';
   const nVill=Object.keys(vil).filter(visCyl).length;
-  if(type==='mayor'){
+  if(type==='tmayor'){
+    $('#title').textContent='鄉鎮長選舉・'+(mTowns.size?[...mTowns].map(c=>townByCode[c].name).join('、'):'六鄉鎮');
+    $('#sub').textContent=`${nVill} 村里・各村依得票名次上色・資料時間 ${D.data_time}`;
+    $('#townInfo').textContent=mTowns.size?'已選鄉鎮顯示村名與該村領先者（◎＝當選人）；「視角重設」回到全區（取消選取）':'未選鄉鎮＝六鄉鎮全部顯示；點鄉鎮可放大並顯示村名與該村領先者';
+  }else if(type==='mayor'){
     $('#title').textContent='村里長選舉・'+(mTowns.size?[...mTowns].map(c=>townByCode[c].name).join('、'):'六鄉鎮');
     $('#sub').textContent=`${nVill} 村里・無對手 ${Object.entries(D.mayor).filter(([k,m])=>visCyl(k)&&!m.contested).length} 村・資料時間 ${D.data_time}`;
     $('#townInfo').textContent=mTowns.size?'已選鄉鎮顯示村名與當選人；「視角重設」回到全區（取消選取）':'未選鄉鎮＝六鄉鎮全部顯示；點鄉鎮可放大並顯示村名與當選人';
@@ -324,7 +348,7 @@ function renderChips(){
     $('#sub').textContent=`應選 ${i.seats} 席・候選人 ${i.cands.length} 位・${nVill} 村里・資料時間 ${D.data_time}`;
     $('#townInfo').textContent='本鄉鎮其他選區的村以灰色顯示；一次檢視一個選區。';
   }
-  $('#foot').innerHTML=`資料來源：中央選舉委員會（${D.data_time}）；村界：taiwan-atlas（2021 版）。鄉民代表的投開票所以「村里長」頁面的清單對應到村。每村一根圓柱，整根＝100%${type==='mayor'?'；村里長各村候選人不同，故顏色依名次':'，各段為村內得票率，依政黨由下而上堆疊'}。`;
+  $('#foot').innerHTML=`資料來源：中央選舉委員會（${D.data_time}）；村界：taiwan-atlas（2021 版）。鄉民代表的投開票所以「村里長」頁面的清單對應到村。每村一根圓柱，整根＝100%${type==='mayor'?'；村里長各村候選人不同，故顏色依名次':type==='tmayor'?'；鄉鎮長依各村內的得票名次上色（投開票所依村里長頁面對應到村）':'，各段為村內得票率，依政黨由下而上堆疊'}。`;
   document.querySelectorAll('#typeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.t===type));
 }
 function applyAll(refit=true){
@@ -336,12 +360,12 @@ function applyAll(refit=true){
 $('#typeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.t===type)return;type=b.dataset.t;picked.clear();selKey=null;applyAll()});
 $('#towns').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const c=b.dataset.c;
-  if(type==='mayor'){mTowns.has(c)?mTowns.delete(c):mTowns.add(c)}
+  if(isRank()){mTowns.has(c)?mTowns.delete(c):mTowns.add(c)}
   else{if(rTown===c)return;rTown=c;rDist=townByCode[c].districts[0];picked.clear()}
   selKey=null;applyAll();
 });
 $('#dists').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;rDist=b.dataset.d;picked.clear();selKey=null;applyAll()});
-$('#reset').onclick=()=>{if(type==='mayor')mTowns.clear();applyAll()};
+$('#reset').onclick=()=>{if(isRank())mTowns.clear();applyAll()};
 camera.position.set(10,ALLD*0.72,ALLD*0.78);controls.target.set(0,5,0);controls.update();
 
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
@@ -362,7 +386,8 @@ renderer.domElement.addEventListener('pointermove',ev=>{
     let html;
     if(o.userData.kind==='cyl'){
       const s=byMesh.get(o),tn=townByCode[keyTown[s.key]].name,n=vName[s.key];
-      if(s.kind==='mayor')html=`<b>${tn} ${n}</b>・村里長<br>${RANKN[s.rank-1]||('第'+s.rank+'名')}：${s.name}${s.elected?' ◎':''}（${shortParty(s.party)}）<br>得票 ${s.votes} 票・${(s.share*100).toFixed(2)}%${D.mayor[s.key].contested?'':'（無對手）'}`;
+      if(s.kind==='tmayor')html=`<b>${tn} ${n}</b>・鄉鎮長<br>村內${RANKN[s.rank-1]||('第'+s.rank+'名')}：${s.name}${s.elected?' ◎':''}（${shortParty(s.party)}）<br>得票 ${s.votes} 票・村內 ${(s.share*100).toFixed(2)}%・全鄉 ${s.cand.pct.toFixed(2)}%`;
+      else if(s.kind==='mayor')html=`<b>${tn} ${n}</b>・村里長<br>${RANKN[s.rank-1]||('第'+s.rank+'名')}：${s.name}${s.elected?' ◎':''}（${shortParty(s.party)}）<br>得票 ${s.votes} 票・${(s.share*100).toFixed(2)}%${D.mayor[s.key].contested?'':'（無對手）'}`;
       else{const rank=repSegs[s.key].slice().sort((a,b)=>b.votes-a.votes).findIndex(x=>x.no===s.no)+1;html=`<b>${tn} ${n}</b>・第 ${+s.dd} 選區<br>${s.no} 號 ${s.name}${s.elected?' ◎':''}（${shortParty(s.party)}）<br>得票 ${s.votes} 票・村內第 ${rank} 名<br>村內 ${(s.share*100).toFixed(2)}%・全選區 ${s.cand.pct.toFixed(2)}%`}
     }else{const k=o.userData.key;html=`<b>${townByCode[keyTown[k]].name} ${vName[k]}</b>${visCyl(k)?'<br>（點選查看明細）':'<br>（非目前檢視的選區）'}`}
     tip.innerHTML=html;tip.style.display='block';tip.style.left=Math.min(ev.clientX+14,innerWidth-270)+'px';tip.style.top=Math.min(ev.clientY+14,innerHeight-90)+'px';
@@ -387,9 +412,9 @@ function tick(now){
   requestAnimationFrame(tick);
   if(fly){const k=Math.min(1,(now-fly.t0)/fly.dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;controls.target.lerpVectors(fly.fromT,fly.toT,e);camera.position.lerpVectors(fly.fromP,fly.toP,e);if(k>=1)fly=null}
   for(const s of allSegs){if(s.dim)continue;s.h+=(s.th-s.h)*0.18;s.b+=(s.tb-s.b)*0.18;s.mesh.scale.y=s.h;s.mesh.position.y=1+s.b+s.h/2}
-  const showTowns=type==='mayor'&&mTowns.size===0;
+  const showTowns=isRank()&&mTowns.size===0;
   townLabs.forEach(l=>{if(!showTowns){l.el.style.display='none';return}tmp.copy(l.pos).project(camera);l.el.style.display=tmp.z>1?'none':'';l.el.style.left=((tmp.x+1)/2*innerWidth)+'px';l.el.style.top=((1-tmp.y)/2*innerHeight)+'px'});
-  const showV=!(type==='mayor'&&mTowns.size===0);
+  const showV=!(isRank()&&mTowns.size===0);
   vLabs.forEach(l=>{if(!showV||!visCyl(l.k)){l.el.style.display='none';return}const v=vil[l.k];place(l.el,v.center[0],1.3,-v.center[1]+v.R+1.6)});
   valLabs.forEach(e=>e.style.display='none');
   if(selKey&&showVal.checked&&visCyl(selKey)){
