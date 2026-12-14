@@ -1,0 +1,10 @@
+.pt{float:right;position:sticky;top:0;z-index:1;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;width:32px;height:28px;margin:0 0 4px 6px;font-size:16px;line-height:1;cursor:pointer;display:none}
+.panel.min>*:not(.pt):not(h1):not(h2){display:none!important}
+.panel.min{overflow:hidden}
+@media (max-width:720px){
+  .pt{display:block}
+  #head{max-height:50vh}
+  #legend,#slots{max-height:30vh!important}
+  #detail{max-height:30vh!important;font-size:12px}
+  .seg button,button.plain,.chips button{min-height:34px}
+}
